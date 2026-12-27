@@ -1,4 +1,3 @@
-
 const jwt = require("jsonwebtoken");
 const usermodel = require("../model/user.model");
 
@@ -32,25 +31,33 @@ async function authMiddleware(req, res, next) {
             role: user.role
         };
 
-        next();
+        return next();
 
     } catch (error) {
-        return res.status(401).json({
-            message: "Invalid or expired token"
-        });
+        if (
+            error.name === "JsonWebTokenError" ||
+            error.name === "TokenExpiredError" ||
+            error.name === "NotBeforeError"
+        ) {
+            return res.status(401).json({
+                message: "Invalid or expired token"
+            });
+        }
+
+        return next(error);
     }
 }
 
 function checkRole(role) {
     return async function (req, res, next) {
-        await authMiddleware(req, res, () => {
+        return authMiddleware(req, res, () => {
             if (req.user.role !== role) {
                 return res.status(403).json({
                     message: "You don't have access"
                 });
             }
 
-            next();
+            return next();
         });
     };
 }
