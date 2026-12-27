@@ -1,8 +1,7 @@
-
 const mongoose = require("mongoose");
 const usermodel = require("../model/user.model");
 
-async function getAllUsers(req, res) {
+async function getAllUsers(req, res, next) {
     try {
         const users = await usermodel
             .find()
@@ -15,18 +14,14 @@ async function getAllUsers(req, res) {
         });
 
     } catch (error) {
-        console.error("ADMIN GET USERS ERROR:", error);
-
-        return res.status(500).json({
-            message: "Unable to fetch users"
-        });
+        return next(error);
     }
 }
 
-async function updateUserRole(req, res) {
+async function updateUserRole(req, res, next) {
     try {
         const { userId } = req.params;
-        const { role } = req.body;
+        const { role } = req.body || {};
 
         if (!mongoose.isValidObjectId(userId)) {
             return res.status(400).json({
@@ -77,11 +72,7 @@ async function updateUserRole(req, res) {
         });
 
     } catch (error) {
-        console.error("ADMIN UPDATE ROLE ERROR:", error);
-
-        return res.status(500).json({
-            message: "Unable to update user role"
-        });
+        return next(error);
     }
 }
 
