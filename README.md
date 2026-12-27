@@ -2,6 +2,11 @@
 
 A full-stack music streaming web application inspired by Spotify. Built using **React, Node.js, Express.js, and MongoDB**.
 
+<p align="center">
+  <a href="https://spotify-backend-ashen.vercel.app/"><strong>🌐 Live Demo</strong></a> |
+  <a href="https://github.com/kesaribyte/spotify_backend"><strong>💻 GitHub Repository</strong></a>
+</p>
+
 ---
 
 ## 📸 Application Screenshots
@@ -78,7 +83,7 @@ A full-stack music streaming web application inspired by Spotify. Built using **
 ## 📁 Project Structure
 
 ```text
-backend-project/
+spotify_backend/
 │
 ├── backend/
 │   ├── scripts/
@@ -119,8 +124,8 @@ backend-project/
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/kesaribyte/spotify.git
-cd spotify
+git clone https://github.com/kesaribyte/spotify_backend.git
+cd spotify_backend
 ```
 
 ### 2. Backend Setup
@@ -154,7 +159,9 @@ npm run dev
 
 Backend URL:
 
-`http://localhost:3000`
+```text
+http://localhost:3000
+```
 
 ### 3. Frontend Setup
 
@@ -231,3 +238,7 @@ Open the local URL displayed by Vite in your browser.
 ## 📌 About This Project
 
 This project was developed as a full-stack development learning project to gain practical experience with frontend development, REST APIs, authentication, database management, file uploads, and role-based access control.
+
+**Live Application:** https://spotify-backend-ashen.vercel.app/
+
+**Source Code:** https://github.com/kesaribyte/spotify_backend
