@@ -1,3 +1,13 @@
+# Environment variables
 .env
+.env.*
+!.env.example
+
+# Dependencies
 node_modules/
+
+# Build output
+dist/
+
+# Application logs
 logs/
