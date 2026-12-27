@@ -1,16 +1,24 @@
 
+const mongoose = require("mongoose");
+
 const musicModel = require("../model/music.model");
 const albumModel = require("../model/album.model");
 const { uploadFile } = require("../services/storage.service");
 
-async function createMusic(req, res) {
+async function createMusic(req, res, next) {
     try {
         const { title } = req.body || {};
         const file = req.file;
 
-        if (!title || !file) {
+        if (typeof title !== "string" || !title.trim() || !file) {
             return res.status(400).json({
                 message: "Title and music file are required"
+            });
+        }
+
+        if (!file.mimetype || !file.mimetype.startsWith("audio/")) {
+            return res.status(400).json({
+                message: "Please upload a valid audio file"
             });
         }
 
@@ -20,7 +28,7 @@ async function createMusic(req, res) {
 
         const music = await musicModel.create({
             uri: result.url,
-            title,
+            title: title.trim(),
             artist: req.user.id
         });
 
@@ -33,71 +41,85 @@ async function createMusic(req, res) {
                 artist: music.artist
             }
         });
-
     } catch (error) {
-        console.error("MUSIC UPLOAD ERROR:", error);
-
-        return res.status(500).json({
-            message: error.message
-        });
+        return next(error);
     }
 }
 
-async function createAlbum(req, res) {
+async function createAlbum(req, res, next) {
     try {
-        const { title, musics } = req.body || {};
+        const { title, musics = [] } = req.body || {};
 
-        if (!title) {
+        if (typeof title !== "string" || !title.trim()) {
             return res.status(400).json({
                 message: "Album title is required"
             });
         }
 
-        if (!req.user?.id) {
-            return res.status(401).json({
-                message: "Login required"
+        if (!Array.isArray(musics)) {
+            return res.status(400).json({
+                message: "Musics must be an array"
             });
         }
 
+        const songIds = [...new Set(musics)];
+
+        if (!songIds.every(id => mongoose.isValidObjectId(id))) {
+            return res.status(400).json({
+                message: "One or more song IDs are invalid"
+            });
+        }
+
+        if (songIds.length > 0) {
+            const songs = await musicModel.find({
+                _id: { $in: songIds },
+                artist: req.user.id
+            });
+
+            if (songs.length !== songIds.length) {
+                return res.status(400).json({
+                    message: "One or more songs are invalid or do not belong to you"
+                });
+            }
+        }
+
         const album = await albumModel.create({
-            title,
+            title: title.trim(),
             artist: req.user.id,
-            musics
+            musics: songIds
         });
 
         return res.status(201).json({
             message: "Album created successfully",
-            album: {
-                id: album._id,
-                title: album.title,
-                artist: album.artist,
-                musics: album.musics
-            }
+            album
         });
-
     } catch (error) {
-        console.error("ALBUM CREATION ERROR:", error);
-
-        return res.status(500).json({
-            message: error.message
-        });
+        return next(error);
     }
 }
 
-async function addSongsToAlbum(req, res) {
+async function addSongsToAlbum(req, res, next) {
     try {
         const { albumId } = req.params;
         const { musics } = req.body || {};
 
-        if (!req.user?.id) {
-            return res.status(401).json({
-                message: "Login required"
+        if (!mongoose.isValidObjectId(albumId)) {
+            return res.status(400).json({
+                message: "Invalid album ID"
             });
         }
 
         if (!Array.isArray(musics) || musics.length === 0) {
             return res.status(400).json({
                 message: "Select at least one song"
+            });
+        }
+
+        const songIds = [...new Set(musics)];
+
+        if (!songIds.every(id => mongoose.isValidObjectId(id))) {
+            return res.status(400).json({
+                message: "One or more song IDs are invalid"
             });
         }
 
@@ -111,8 +133,6 @@ async function addSongsToAlbum(req, res) {
                 message: "Album not found"
             });
         }
-
-        const songIds = [...new Set(musics)];
 
         const songs = await musicModel.find({
             _id: { $in: songIds },
@@ -139,18 +159,12 @@ async function addSongsToAlbum(req, res) {
             message: "Songs added successfully",
             album: updatedAlbum
         });
-
     } catch (error) {
-        console.error("ADD SONGS ERROR:", error);
-
-        return res.status(500).json({
-            message: error.message
-        });
+        return next(error);
     }
 }
 
-// Get all music for the general music feed
-async function getAllMusics(req, res) {
+async function getAllMusics(req, res, next) {
     try {
         const musics = await musicModel
             .find()
@@ -160,40 +174,27 @@ async function getAllMusics(req, res) {
             message: "Musics fetched successfully",
             musics
         });
-
     } catch (error) {
-        console.error("GET MUSICS ERROR:", error);
-
-        return res.status(500).json({
-            message: error.message
-        });
+        return next(error);
     }
 }
 
-// Get only the logged-in artist's music
-async function getArtistMusics(req, res) {
+async function getArtistMusics(req, res, next) {
     try {
         const musics = await musicModel
-            .find({
-                artist: req.user.id
-            })
+            .find({ artist: req.user.id })
             .populate("artist", "username email");
 
         return res.status(200).json({
             message: "Artist music fetched successfully",
             musics
         });
-
     } catch (error) {
-        console.error("GET ARTIST MUSICS ERROR:", error);
-
-        return res.status(500).json({
-            message: error.message
-        });
+        return next(error);
     }
 }
 
-async function getAllAlbums(req, res) {
+async function getAllAlbums(req, res, next) {
     try {
         const albums = await albumModel
             .find()
@@ -204,19 +205,20 @@ async function getAllAlbums(req, res) {
             message: "Albums fetched successfully",
             albums
         });
-
     } catch (error) {
-        console.error("GET ALBUMS ERROR:", error);
-
-        return res.status(500).json({
-            message: error.message
-        });
+        return next(error);
     }
 }
 
-async function getAlbumById(req, res) {
+async function getAlbumById(req, res, next) {
     try {
         const { albumId } = req.params;
+
+        if (!mongoose.isValidObjectId(albumId)) {
+            return res.status(400).json({
+                message: "Invalid album ID"
+            });
+        }
 
         const album = await albumModel
             .findById(albumId)
@@ -233,13 +235,8 @@ async function getAlbumById(req, res) {
             message: "Album fetched successfully",
             album
         });
-
     } catch (error) {
-        console.error("GET ALBUM ERROR:", error);
-
-        return res.status(500).json({
-            message: error.message
-        });
+        return next(error);
     }
 }
 
