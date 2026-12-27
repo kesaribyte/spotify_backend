@@ -3,21 +3,60 @@ const usermodel = require("../model/user.model");
 const JWT = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 
-async function registerUser(req, res) {
-    try {
-        const { username, email, password } = req.body;
+const isProduction = process.env.NODE_ENV === "production";
 
-        if (!username || !email || !password) {
+const cookieOptions = {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction
+        ? (process.env.COOKIE_SAME_SITE || "lax")
+        : "lax",
+    path: "/"
+};
+
+async function registerUser(req, res, next) {
+    try {
+        const { username, email, password } = req.body || {};
+
+        if (
+            typeof username !== "string" ||
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !username.trim() ||
+            !email.trim() ||
+            !password
+        ) {
             return res.status(400).json({
-                message: "All fields are required"
+                message: "Username, email and password are required"
             });
         }
 
+        const normalizedUsername = username.trim();
         const normalizedEmail = email.trim().toLowerCase();
+
+        if (normalizedUsername.length < 3 || normalizedUsername.length > 30) {
+            return res.status(400).json({
+                message: "Username must be between 3 and 30 characters"
+            });
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailRegex.test(normalizedEmail)) {
+            return res.status(400).json({
+                message: "Invalid email format"
+            });
+        }
+
+        if (password.length < 8) {
+            return res.status(400).json({
+                message: "Password must be at least 8 characters"
+            });
+        }
 
         const existingUser = await usermodel.findOne({
             $or: [
-                { username: username.trim() },
+                { username: normalizedUsername },
                 { email: normalizedEmail }
             ]
         });
@@ -31,7 +70,7 @@ async function registerUser(req, res) {
         const hash = await bcrypt.hash(password, 10);
 
         const user = await usermodel.create({
-            username: username.trim(),
+            username: normalizedUsername,
             email: normalizedEmail,
             password: hash,
             role: "user"
@@ -48,19 +87,34 @@ async function registerUser(req, res) {
         });
 
     } catch (error) {
-        console.error("REGISTER ERROR:", error);
+        if (error.code === 11000) {
+            return res.status(409).json({
+                message: "User already exists"
+            });
+        }
 
-        return res.status(500).json({
-            message: "Internal server error"
-        });
+        return next(error);
     }
 }
 
-async function loginUser(req, res) {
+async function loginUser(req, res, next) {
     try {
-        const { username, email, password } = req.body;
+        const { username, email, password } = req.body || {};
 
-        if ((!username && !email) || !password) {
+        if (
+            (username !== undefined && typeof username !== "string") ||
+            (email !== undefined && typeof email !== "string") ||
+            typeof password !== "string"
+        ) {
+            return res.status(400).json({
+                message: "Invalid input type"
+            });
+        }
+
+        const normalizedUsername = username ? username.trim() : "";
+        const normalizedEmail = email ? email.trim().toLowerCase() : "";
+
+        if ((!normalizedUsername && !normalizedEmail) || !password) {
             return res.status(400).json({
                 message: "Email or username and password are required"
             });
@@ -68,8 +122,8 @@ async function loginUser(req, res) {
 
         const user = await usermodel.findOne({
             $or: [
-                ...(username ? [{ username }] : []),
-                ...(email ? [{ email: email.trim().toLowerCase() }] : [])
+                ...(normalizedUsername ? [{ username: normalizedUsername }] : []),
+                ...(normalizedEmail ? [{ email: normalizedEmail }] : [])
             ]
         });
 
@@ -97,9 +151,7 @@ async function loginUser(req, res) {
         );
 
         res.cookie("token", token, {
-            httpOnly: true,
-            sameSite: "lax",
-            secure: process.env.NODE_ENV === "production",
+            ...cookieOptions,
             maxAge: 24 * 60 * 60 * 1000
         });
 
@@ -114,11 +166,7 @@ async function loginUser(req, res) {
         });
 
     } catch (error) {
-        console.error("LOGIN ERROR:", error);
-
-        return res.status(500).json({
-            message: "Internal server error"
-        });
+        return next(error);
     }
 }
 
@@ -130,11 +178,7 @@ async function getCurrentUser(req, res) {
 }
 
 async function logoutUser(req, res) {
-    res.clearCookie("token", {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production"
-    });
+    res.clearCookie("token", cookieOptions);
 
     return res.status(200).json({
         message: "Logged out successfully"
