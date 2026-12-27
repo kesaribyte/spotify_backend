@@ -3,12 +3,15 @@ const express = require("express");
 const multer = require("multer");
 
 const musicController = require("../controllers/music.controller");
-const authMiddleware = require("../middlewares/auth.middlesware");
+const authMiddleware = require("../middlewares/auth.middleware");
 
 const router = express.Router();
 
 const upload = multer({
-    storage: multer.memoryStorage()
+    storage: multer.memoryStorage(),
+    limits: {
+        fileSize: 20 * 1024 * 1024
+    }
 });
 
 // Artist-only routes
@@ -31,14 +34,13 @@ router.patch(
     musicController.addSongsToAlbum
 );
 
-// Only the logged-in artist's songs
 router.get(
     "/my-music",
     authMiddleware.authArtist,
     musicController.getArtistMusics
 );
 
-// General music viewing routes
+// Logged-in users can view music
 router.get(
     "/",
     authMiddleware.authMiddleware,
